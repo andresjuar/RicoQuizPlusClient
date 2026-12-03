@@ -15,8 +15,9 @@ export class TopicPicker implements ControlValueAccessor {
   protected readonly custom = signal(false);
   protected readonly disabled = signal(false);
 
-  private onChange: (value: string) => void = () => {};
-  protected onTouched: () => void = () => {};
+  // Se reemplazan en registerOnChange/registerOnTouched; antes de eso no hacen nada.
+  private onChange: (value: string) => void = () => undefined;
+  protected onTouched: () => void = () => undefined;
 
   // --- ControlValueAccessor ---
   writeValue(value: string | null): void {
