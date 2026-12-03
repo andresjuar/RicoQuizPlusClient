@@ -39,23 +39,25 @@
   </div>
 
   <div class="field">
-    <label>Opciones <small>· marca la correcta con ✓</small></label>
-    <div class="opts">
-      @for (opt of options.controls; track opt; let i = $index) {
-        <div class="opt" [style.--answer]="'var(--answer-' + i + ')'"
-          [class.is-correct]="form().controls.correctIndex.value === i"
-          [class.is-duplicate]="duplicateIndexes.includes(i)">
-          <span class="opt__icon" aria-hidden="true">{{ icons[i] }}</span>
-          <input class="opt__input" [formControl]="opt"
-            [placeholder]="'Opción ' + (i + 1)" [attr.aria-label]="'Opción ' + (i + 1)" />
-          <button type="button" class="opt__mark" aria-label="Marcar como correcta"
-            [attr.aria-pressed]="form().controls.correctIndex.value === i" (click)="setCorrect(i)">✓</button>
-          @if (options.length > minOptions) {
-            <button type="button" class="opt__remove" aria-label="Quitar opción" (click)="removeOption(i)">✕</button>
-          }
-        </div>
-      }
-    </div>
+    <fieldset class="field__group">
+      <legend>Opciones <small>· marca la correcta con ✓</small></legend>
+      <div class="opts">
+        @for (opt of options.controls; track opt; let i = $index) {
+          <div class="opt" [style.--answer]="'var(--answer-' + i + ')'"
+            [class.is-correct]="form().controls.correctIndex.value === i"
+            [class.is-duplicate]="duplicateIndexes.includes(i)">
+            <span class="opt__icon" aria-hidden="true">{{ icons[i] }}</span>
+            <input class="opt__input" [formControl]="opt"
+              [placeholder]="'Opción ' + (i + 1)" [attr.aria-label]="'Opción ' + (i + 1)" />
+            <button type="button" class="opt__mark" aria-label="Marcar como correcta"
+              [attr.aria-pressed]="form().controls.correctIndex.value === i" (click)="setCorrect(i)">✓</button>
+            @if (options.length > minOptions) {
+              <button type="button" class="opt__remove" aria-label="Quitar opción" (click)="removeOption(i)">✕</button>
+            }
+          </div>
+        }
+      </div>
+    </fieldset>
 
     @if (options.length < maxOptions) {
       <button type="button" class="add-opt link" (click)="addOption()">+ Agregar opción</button>

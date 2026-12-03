@@ -49,6 +49,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
   label { @include label-caps; }
 
+  // Grupo de controles relacionados (p. ej. las opciones de una pregunta): fieldset sin estilos de navegador
+  &__group {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    > legend {
+      @include label-caps;
+      padding: 0;
+      margin-bottom: var(--sp-1);
+    }
+  }
+
   &__error { font-size: var(--fs-xs); color: var(--danger); }
 }
 

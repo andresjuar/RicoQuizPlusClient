@@ -309,6 +309,7 @@ Todo el detalle está en **[docs/tiempo-real.md](./docs/tiempo-real.md)**. En re
 
 - **API:** Render, en https://proyecto-final-servidor-k6wl.onrender.com
 - **Cliente:** Netlify, en https://ricoquiz.netlify.app. `netlify.toml` define el build (`npm run build`, carpeta `dist/RicoQuizPlusClient/browser`) y la regla que redirige todas las rutas a `index.html`, necesaria porque es una SPA.
+- **Budget de estilos:** en `angular.json` el aviso de `anyComponentStyle` está en 6 kB (el valor por defecto es 4 kB) y el error sigue en 8 kB. Tres componentes (`lobby`, `quiz-form` y `question-editor`) pasan de 4 kB sin comprimir; su CSS va en chunks de carga diferida que solo se descargan en esas rutas, y comprimido la diferencia es de unos cientos de bytes, así que no afecta a la landing ni al detalle del quiz. Con esto el build de producción sale sin advertencias.
 
 ## Flujo de trabajo
 

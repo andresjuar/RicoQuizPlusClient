@@ -1,0 +1,53 @@
+# Integración continua: en cada PR hacia main (y en cada push a main)
+# instala dependencias, corre el linter, compila y corre las pruebas unitarias
+# y de componentes con cobertura. Las e2e (Cypress) no corren aquí porque
+# dependen de la API real y de credenciales; se corren localmente con `npm run e2e`.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Lint, build y pruebas
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # El binario de Cypress no se necesita para lint/build/unitarias.
+      CYPRESS_INSTALL_BINARY: 0
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Angular 22 pide Node ^22.22.3 || ^24.15.0
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build de producción
+        run: npm run build
+
+      - name: Pruebas unitarias y de componentes (con cobertura)
+        run: npm run test:coverage
+
+      - name: Subir reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
