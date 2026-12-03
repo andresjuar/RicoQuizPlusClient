@@ -18,7 +18,7 @@ El cliente consume la API propia de RicoQuiz+ (Express + MongoDB), construida en
 | Indicador de conexión (navbar y partida), reconexión automática y resincronización | Listo |
 | Imágenes: portada del quiz e imagen de cada pregunta (arrastrar y soltar, validación, vista previa, progreso y cancelar) | Listo (ver [Imágenes](#imágenes-portada-y-preguntas)) |
 | Despliegue del cliente en Netlify | Listo |
-| ESLint y CI | Pendiente |
+| ESLint y CI | Listo |
 
 ## Por qué una API propia
 
@@ -345,6 +345,8 @@ npm run e2e:open   # con la interfaz de Cypress
 ```
 
 > La primera petición puede tardar hasta un minuto si Render está dormido; los timeouts de `cypress.config.ts` ya lo contemplan.
+
+> Si Cypress dice *"No version of Cypress is installed"* (pasa si se instaló con `npm ci` y `CYPRESS_INSTALL_BINARY=0`, como en el CI), descarga la aplicación con `npx cypress install` y comprueba con `npx cypress verify`.
 
 | Archivo | Flujo | Qué comprueba |
 | --- | --- | --- |
