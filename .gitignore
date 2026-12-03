@@ -45,3 +45,9 @@ Thumbs.db
 
 
 .claude/
+
+# Pruebas e2e (Cypress)
+.env.e2e
+cypress/screenshots/
+cypress/videos/
+cypress/downloads/
