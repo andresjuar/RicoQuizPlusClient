@@ -18,7 +18,9 @@ El cliente consume la API propia de RicoQuiz+ (Express + MongoDB), construida en
 | Indicador de conexión (navbar y partida), reconexión automática y resincronización | Listo |
 | Imágenes: portada del quiz e imagen de cada pregunta (arrastrar y soltar, validación, vista previa, progreso y cancelar) | Listo (ver [Imágenes](#imágenes-portada-y-preguntas)) |
 | Despliegue del cliente en Netlify | Listo |
-| ESLint y CI | Pendiente |
+| ESLint y CI (GitHub Actions: lint, build y pruebas en cada PR) | Listo (ver [Integración continua](#integración-continua)) |
+| Pruebas unitarias, de componentes y e2e contra la API real | Listo (ver [Pruebas](#pruebas)) |
+| Optimización, Lighthouse, accesibilidad y diseño responsivo | Listo (ver [Optimización](#optimización) y [Lighthouse y accesibilidad](#lighthouse-y-accesibilidad)) |
 
 ## Por qué una API propia
 
@@ -30,7 +32,8 @@ El cliente consume la API propia de RicoQuiz+ (Express + MongoDB), construida en
 
 - Angular 22, TypeScript y SCSS
 - Angular CDK (diálogos), RxJS y Signals (`rxResource`, `input()`, `computed`)
-- Vitest para las pruebas unitarias
+- Vitest (con jsdom) para las pruebas unitarias y de componentes, y Cypress para las e2e
+- ESLint (angular-eslint) y GitHub Actions para la integración continua
 - API REST en Express + MongoDB, desplegada en Render
 
 ## Puesta en marcha local
@@ -48,7 +51,12 @@ Abre `http://localhost:4200/`. La app recarga sola al guardar cambios.
 | --- | --- |
 | `npm start` | Servidor de desarrollo (`ng serve`, usa `environment.development.ts`) |
 | `npm run build` | Build de producción en `dist/RicoQuizPlusClient/browser` (usa `environment.ts`) |
-| `npm test` | Pruebas unitarias con Vitest (`ng test`) |
+| `npm run lint` | ESLint sobre `src/` (`ng lint`) |
+| `npm test` | Pruebas unitarias y de componentes con Vitest, en modo watch (`ng test`) |
+| `npm run test:ci` | Las mismas pruebas, una sola vez (sin watch) |
+| `npm run test:coverage` | Las pruebas una vez, con el reporte de cobertura en `coverage/` |
+| `npm run e2e` | Pruebas e2e con Cypress contra la API real, sin ventana (requiere `.env.e2e`) |
+| `npm run e2e:open` | Abre Cypress para correr las e2e viendo el navegador |
 
 ### Variables de entorno
 
@@ -304,6 +312,155 @@ Todo el detalle está en **[docs/tiempo-real.md](./docs/tiempo-real.md)**. En re
 - El flujo de una partida paso a paso.
 - **Las tablas de eventos**: nombre, payload y si lo envía o lo recibe el cliente.
 - Cómo probarlo con varios jugadores.
+
+## Pruebas
+
+Hay tres niveles de pruebas. Las unitarias y de componentes **no hacen peticiones reales**: usan `HttpTestingController` o servicios falsos (`TestBed` con `useValue`). Las e2e corren **contra la API real** de Render, sin simular respuestas.
+
+> **Anotación para Sevilla como me dijo en la última clase.** Por el tiempo de la entrega se acordó que cada integrante hiciera al menos una prueba unitaria, una de componente y dos e2e por integrante, y que las unitarias que ya teníamos de entregas anteriores eran suficientes. Por eso no todos los servicios tienen prueba propia (ver [Problemas conocidos](#problemas-conocidos)).
+
+### Unitarias y de componentes (Vitest)
+
+```bash
+npm test               # modo watch
+npm run test:ci        # una sola vez (lo que corre la CI)
+npm run test:coverage  # una sola vez, con cobertura en coverage/
+```
+
+Corren con el builder de Angular (`ng test`) sobre **Vitest + jsdom**; no necesitan navegador ni la API. Los archivos `*.spec.ts` viven junto al código que prueban.
+
+| Tipo | Archivo | Qué comprueba |
+| --- | --- | --- |
+| Interceptor | `shared/interceptors/error.interceptor.spec.ts` | Mensajes de 4xx y validación, servidor dormido (0/503), 500 sin detalles internos; **403** avisa sin cerrar sesión; **401** con sesión cierra la sesión y manda al login |
+| Guardia | `shared/guards/owner.guard.spec.ts` | Deja pasar al dueño, manda a `/403` a quien no lo es, y los casos de error y sin sesión |
+| Validador de formulario | `shared/validators/unique-options.validator.spec.ts` | Opciones repetidas (sin importar mayúsculas, acentos ni espacios), vacías y recálculo |
+| Validación de archivos | `shared/components/file-uploader/file-uploader.spec.ts` | Acepta una imagen válida y rechaza tipos no permitidos y archivos de más de 5 MB |
+| Utilidades | `shared/utils/image-url.spec.ts`, `shared/services/answer-storage.service.spec.ts` | URLs optimizadas de Cloudinary y guardado de respuestas de la partida |
+| **Componente: formulario** | `pages/login/login.spec.ts` | Errores por campo, botón deshabilitado si es inválido y **mientras se procesa** ("Entrando…"), mensaje de la API al fallar y navegación al dashboard |
+| **Componente: permisos** | `shared/directives/has-role.spec.ts`, `room-role.directive.spec.ts` | `*appHasRole` muestra u oculta el bloque según el rol y se actualiza al cambiar de sesión; `*appIsHost` / `*appIsPlayer` en la partida |
+| **Componente: estados de una vista** | `shared/components/view-state/view-state.spec.ts` | Esqueleto de **carga**, estado **vacío**, **error** con el mensaje de la API y *Reintentar*, y contenido listo |
+| Otros componentes | `image-frame`, `match-row`, `topic-picker`, `auth-card`, `question`, `room-qr`, `question-editor` | Estados de imagen (carga, error, reintentar), filas del historial, selector de tema, etc. |
+
+**Cobertura** (`npm run test:coverage`, reporte HTML en `coverage/RicoQuizPlusClient/index.html`):
+
+| Carpeta | Statements |
+| --- | --- |
+| Todo el proyecto | 66% |
+| `shared/directives` | 100% |
+| `shared/guards` | 100% |
+| `shared/interceptors` | 85% |
+| `shared/validators` | 96% |
+| `shared/services` | 40% |
+
+El reporte solo cuenta los archivos que cargan las pruebas: en `shared/guards` aparece únicamente `ownerGuard` (100%); `authGuard` y `guestGuard` no tienen prueba unitaria propia. Juntando servicios, guardias e interceptores, la cobertura es de **53%**.
+
+### E2E contra la API real (Cypress)
+
+Se eligió **Cypress** porque el flujo de tiempo real no se prueba en e2e (se probó el de archivos), así que no se necesitan dos navegadores en la misma prueba.
+
+**Qué API usan:** la API real de RicoQuiz+ en Render (`https://proyecto-final-servidor-k6wl.onrender.com`), la misma que usa la app desplegada. No hay mocks ni servidor de prueba: todos los flujos, incluido el de archivos, corren contra la API real. `cy.intercept` solo se usa para **esperar y revisar** peticiones (`cy.wait('@createQuiz').its('response.statusCode')`), nunca para reemplazar la respuesta.
+
+**Cómo correrlas:**
+
+1. Copia la plantilla y llénala (el `.env.e2e` está en `.gitignore`, no se sube):
+
+   ```bash
+   cp .env.e2e.example .env.e2e
+   ```
+
+   | Variable | Qué es |
+   | --- | --- |
+   | `E2E_BASE_URL` | URL del cliente que se prueba: `https://ricoquiz.netlify.app` o `http://localhost:4200` (con `npm start` corriendo) |
+   | `E2E_API_URL` | URL de la API real |
+   | `E2E_USER_EMAIL`, `E2E_USER_PASSWORD` | Usuario de prueba A |
+   | `E2E_USER2_EMAIL`, `E2E_USER2_PASSWORD` | Usuario de prueba B (para los permisos) |
+
+2. Corre `npm run e2e` (sin ventana) o `npm run e2e:open` (viendo el navegador).
+
+**Datos previos:** solo se necesitan las **dos cuentas de prueba** ya registradas y activadas, con correo y contraseña (las de [Usuarios de prueba](#usuarios-de-prueba)). No hace falta ningún quiz previo: cada prueba crea los suyos.
+
+> La API de Render se duerme tras un rato sin uso. La configuración da hasta 60 s a las peticiones y reintenta una vez cada prueba en `cypress run`; aun así, conviene abrir la app una vez antes de correrlas para despertarla.
+
+**Reglas que siguen las pruebas:**
+
+- Cada prueba **crea sus propios datos** con un nombre único (`E2E <flujo> <timestamp>`) y los **borra al terminar** por la API (`afterEach` / `after` con `cy.cleanupQuizzes`). La limpieza borra todos los quizzes de esa cuenta con el prefijo del flujo, así que también se lleva los restos de una corrida que haya fallado. Por eso se pueden correr varias veces seguidas y en cualquier orden.
+- El **login por la interfaz** se prueba en el CRUD y en el flujo de sesión. En las demás pruebas se inicia sesión por la API (`cy.loginByApi`, guardado con `cy.session`) para que corran más rápido.
+- Las URLs y las credenciales salen de variables de entorno (`cypress.config.ts` falla con un mensaje claro si falta alguna).
+
+**Flujos:**
+
+| Archivo | Flujo | Qué comprueba |
+| --- | --- | --- |
+| `cypress/e2e/crud-quiz.cy.ts` | CRUD completo | Login por la UI, crear un quiz, verlo en *Mis quizzes*, editarlo y eliminarlo con confirmación (revisa el 201/200 de la API) |
+| `cypress/e2e/sesion-redireccion.cy.ts` | Sesión y redirección | Ruta privada sin sesión → login con `returnUrl`; credenciales inválidas muestran el mensaje que regresa la API; al iniciar sesión regresa a la ruta original; tras cerrar sesión vuelve a pedir login |
+| `cypress/e2e/permisos-403.cy.ts` | Permisos | Con el usuario B no aparecen *Editar* ni *Eliminar* en el quiz de A, `/quizzes/:id/edit` muestra la vista 403 y la API responde 403; el dueño sí ve las acciones |
+| `cypress/e2e/archivos-portada.cy.ts` | Archivos | Rechaza un archivo que no es imagen antes de enviarlo; sube la portada, se ve en el detalle, se puede descargar y se elimina |
+
+## Integración continua
+
+`.github/workflows/ci.yml` corre en **cada PR hacia `main`** y en cada push a `main`:
+
+1. `npm ci`
+2. `npm run lint`
+3. `npm run build` (producción)
+4. `npm run test:coverage` (unitarias y de componentes) y sube el reporte de cobertura como artefacto
+
+Un PR con el workflow en rojo no se fusiona. Las e2e **no** corren en la CI porque dependen de que la API de Render esté despierta y de las credenciales; se corren localmente con `npm run e2e`.
+
+> Para esta entrega como el CI era opcional, la dejamos funcionando como trabajo extra.
+
+## Optimización
+
+Todas las mediciones son con el build de producción (`npm run build`).
+
+| # | Qué se hizo | Por qué | Antes | Después |
+| --- | --- | --- | --- | --- |
+| 1 | **Carga diferida de rutas** con `loadComponent` en todas las páginas (`app.routes.ts`) | Que la primera visita solo descargue el código de la página que se abre | Desde el inicio lo desarrollamos así | Bundle inicial de **437 kB** (119 kB comprimido); cada página es un chunk aparte |
+| 2 | **Imágenes**: logo en WebP al tamaño en que se muestra, y las imágenes de Cloudinary se piden con `f_auto,q_auto,c_limit,w_N` (`shared/utils/image-url.ts`): 480 px en tarjetas y miniaturas, 800 px en la portada del detalle y 1600 px en el visor. La portada del detalle se pide con `fetchpriority="high"` y las demás con `loading="lazy"` | Lighthouse marcaba "Improve image delivery" (~230 KiB de ahorro en las dos vistas) | Logo PNG de **143 KB**; portada de ejemplo PNG de **139 KB** | Logo WebP de **16.7 KB**; la misma portada en WebP pesa **53 KB** a 800 px y **26 KB** a 480 px. *Descargar* sigue dando el archivo original |
+| 3 | **Fuente sin bloquear el render**: la hoja de Google Fonts se carga con `media="print"` y cambia a `all` al cargar; mientras tanto se usa la fuente del sistema | Era un recurso que bloqueaba el primer render (First Contentful Paint de 4.0 s en la landing) | Ver Lighthouse "antes" | Ver Lighthouse "después" |
+| 4 | **Renderizado**: `ChangeDetectionStrategy.OnPush` en los componentes de presentación que solo dependen de `input()` y signals (`image-frame`, `view-state`, `quiz-card`, `match-row`, `avatar`, `auth-card`, `topic-picker`, `paginator`, `connection-status`). Las listas de datos ya usaban `track` por id en sus `@for` (`quiz._id`, `match.matchId`, `p.socketId`) | Angular ya no revisa estos componentes en cada ciclo de detección de cambios, solo cuando cambia un input o un signal que leen; con `track` por id, al recargar una lista solo se vuelven a crear los elementos que cambiaron | — | Mismo comportamiento; las pruebas siguen pasando |
+
+**Sobre la carga diferida:** desde la primera entrega todas las rutas se definieron con `loadComponent`, así que no existe un "antes" sin carga diferida que medir. Lo acordamos con el profesor y se explica en el documento de entrega.
+
+## Lighthouse y accesibilidad
+
+Reportes en [`docs/lighthouse/`](./docs/lighthouse/), en **modo móvil** (Moto G Power emulado, 4G lenta) sobre el build de producción desplegado en Netlify. Vistas: la landing (`/`) y el detalle de un quiz (`/quizzes/:id`).
+
+| Vista | Versión | Rendimiento | Accesibilidad | Buenas prácticas | SEO |
+| --- | --- | --- | --- | --- | --- |
+| Landing | Antes | 77 | 96 | 100 | 83 |
+| Landing | Después | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ |
+| Detalle de quiz | Antes | 75 | 95 | 100 | 83 |
+| Detalle de quiz | Después | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ |
+
+Meta: Accesibilidad ≥ 90 y Rendimiento ≥ 80.
+
+**Qué marcaba Lighthouse "antes" y qué se hizo:**
+
+| Hallazgo | Cambio |
+| --- | --- |
+| Contraste insuficiente | `--text-dim` pasó de `#6f6c9c` a `#8f8cc2`; los placeholders usan `--text-muted`; los números de "¿Cómo se juega?" usan un fondo sólido; los botones de la 404 usan texto oscuro. Ninguna vista pública queda debajo de 4.5:1 |
+| Render bloqueado por la fuente | Carga asíncrona de Google Fonts (optimización 3) |
+| Entrega de imágenes | Logo WebP y transformaciones de Cloudinary (optimización 2) |
+| Sin meta description | Se agregó en `index.html`, con `lang="es"` (antes decía `en`) y el título "RicoQuiz+" |
+| `robots.txt` inválido | Netlify regresaba el `index.html` en esa ruta; se agregó `public/robots.txt` |
+
+**Revisión de accesibilidad:**
+
+| Punto | Estado |
+| --- | --- |
+| Etiquetas en los campos | Todos los campos tienen `<label for>` o `aria-label` (el buscador de Explorar); los grupos de opciones usan `<fieldset>` y `<legend>` |
+| Texto alternativo | El logo tiene `alt="RicoQuiz+"`, las portadas usan el título del quiz y las imágenes de preguntas "Imagen de la pregunta N"; los emojis decorativos llevan `aria-hidden` |
+| Contraste | Ver la tabla anterior |
+| Teclado y foco visible | Todo se usa con Tab, Enter y Espacio; `:focus-visible` dibuja un contorno de 2 px en todos los elementos interactivos; los diálogos (CDK) atrapan y regresan el foco |
+| Lectores de pantalla (`aria-live`) | Los toasts están en un contenedor `role="status"` (y `role="alert"` para errores); los errores de formulario y de la API usan `role="alert"`; los cambios de la partida en tiempo real y el indicador de conexión se anuncian con `aria-live` |
+| Ancho de 375 px | Se revisaron `/`, `/explore`, `/login`, `/register`, `/quizzes/:id`, `/403`, la 404 y `/play/:code` a 375 px: ninguna tiene scroll horizontal (se corrigió `/explore`, que medía 409 px por el buscador) |
+
+## Problemas conocidos
+
+- **Cobertura de servicios y guardias:** `shared/services` tiene 40% de cobertura y, junto con guardias e interceptores, 53% (debajo del 60% del enunciado). `AuthService`, `QuizService`, `SocketService`, `GameRoom`, `authGuard` y `guestGuard` no tienen prueba unitaria propia; fue el alcance acordado con el profesor (ver [Pruebas](#pruebas)). Su comportamiento sí se cubre en las e2e contra la API real: login, sesión y redirección, y permisos.
+- **API dormida:** la primera petición después de un rato sin uso puede tardar hasta un minuto porque Render apaga el servidor gratuito. La app muestra "Despertando el servidor…" y las e2e tienen tiempos de espera largos por eso.
+- **Tiempo real en e2e:** el flujo de dos sesiones simultáneas no tiene prueba e2e; se eligió el flujo de archivos. Se prueba a mano como se explica en [docs/tiempo-real.md](./docs/tiempo-real.md).
 
 ## Despliegue
 
