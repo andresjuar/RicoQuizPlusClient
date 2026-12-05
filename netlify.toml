@@ -14,3 +14,12 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Login con Google en ventana emergente (ux_mode: 'popup'): Google pide servir la página con
+# COOP same-origin-allow-popups para que la ventana de Google pueda comunicarse con la app.
+# Busca quitar el aviso "Cross-Origin-Opener-Policy policy would block the window.postMessage
+# call" que sale en la consola al iniciar sesión con Google.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
