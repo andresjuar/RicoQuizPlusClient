@@ -8,6 +8,8 @@
 
 .hero {
   display: grid;
+  // minmax(0, 1fr): la columna no crece con un hijo más ancho que la pantalla (scroll horizontal)
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-6);
   align-items: center;
 

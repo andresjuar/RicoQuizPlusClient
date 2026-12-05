@@ -4,6 +4,10 @@
   display: flex;
   justify-content: center;
   min-height: 44px; // evita el salto mientras carga el botón de Google
+  // El botón de Google tiene un ancho fijo en px: que no pueda ensanchar la página
+  // (su ancho lo pone el contenedor, no el botón) y que lo que sobre se recorte
+  contain: inline-size;
+  overflow: hidden;
 }
 
 .gbtn__error {
