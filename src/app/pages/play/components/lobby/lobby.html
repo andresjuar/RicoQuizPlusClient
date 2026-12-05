@@ -21,7 +21,7 @@
         <div class="code-card__row">
           <strong class="code-card__code">{{ formattedCode() }}</strong>
           <button type="button" class="code-card__copy" aria-label="Copiar código de sala"
-                  [appCopyToClipboard]="formattedCode()" (copied)="onCopied($event)">
+                  [appCopyToClipboard]="formattedCode()" (copied)="onCopied($event, 'Código de sala')">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 012-2h9" />
@@ -30,7 +30,21 @@
         </div>
       </div>
 
-      <app-room-qr [url]="joinUrl()" />
+      <div class="lobby__qr">
+        <app-room-qr [url]="joinUrl()" />
+
+        <!-- Link de la sala: el mismo que codifica el QR, para compartirlo por mensaje -->
+        <div class="room-link">
+          <span class="room-link__url" [title]="joinUrl()">{{ joinUrlLabel() }}</span>
+          <button type="button" class="room-link__copy" aria-label="Copiar link de la sala"
+                  [appCopyToClipboard]="joinUrl()" (copied)="onCopied($event, 'Link de la sala')">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 012-2h9" />
+            </svg>
+          </button>
+        </div>
+      </div>
     </div>
 
     <div class="lobby__quiz" [attr.aria-busy]="quizBusy()">
