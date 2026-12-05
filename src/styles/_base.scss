@@ -74,7 +74,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-radius: var(--radius-md);
   transition: border-color var(--transition);
 
-  &::placeholder { color: var(--text-dim); }
+  &::placeholder { color: var(--text-muted); } // con --text-dim quedaba en 3.9:1 sobre la superficie
   &:focus { outline: none; border-color: var(--primary); }
   &.ng-invalid.ng-touched,
   &.is-invalid { border-color: var(--danger); }

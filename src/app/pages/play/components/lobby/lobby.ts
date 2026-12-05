@@ -46,8 +46,11 @@ export class Lobby {
   /** Link que codifica el QR: misma app (local o Netlify) + /play/<CÓDIGO> */
   protected readonly joinUrl = computed(() => `${location.origin}/play/${this.formattedCode()}`);
 
-  protected onCopied(ok: boolean): void {
-    if (ok) this.toast.success('Código de sala copiado');
-    else this.toast.error('No se pudo copiar el código');
+  /** El link sin "https://", para que quepa debajo del QR (se copia completo) */
+  protected readonly joinUrlLabel = computed(() => this.joinUrl().replace(/^https?:\/\//, ''));
+
+  protected onCopied(ok: boolean, what: string): void {
+    if (ok) this.toast.success(`${what} copiado`);
+    else this.toast.error(`No se pudo copiar: ${what.toLowerCase()}`);
   }
 }

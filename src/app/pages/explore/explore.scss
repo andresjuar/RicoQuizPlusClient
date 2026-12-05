@@ -10,6 +10,8 @@
   display: grid;
   gap: var(--sp-5);
   align-items: center;
+  // minmax(0, 1fr): sin esto la columna crece al ancho mínimo del buscador y a 375 px hay scroll horizontal
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--sp-6);
 
   @include up(lg) { grid-template-columns: 1fr 1fr; }
@@ -37,7 +39,7 @@
     color: var(--text-on-light);
 
     &:focus { outline: none; }
-    &::placeholder { color: #8a87a8; }
+    &::placeholder { color: #6b6890; } // #8a87a8 no llegaba a 4.5:1 sobre blanco
   }
 }
 

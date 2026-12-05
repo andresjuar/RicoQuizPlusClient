@@ -27,6 +27,16 @@
   &__access { display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-4); }
   &__access > .code-card { flex: 1 1 220px; }
 
+  // QR con el link de la sala debajo; el ancho lo pone el QR y el link se corta con "…" si no cabe
+  &__qr {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    flex-shrink: 0;
+    width: min-content;
+    min-width: 0;
+  }
+
   &__quiz {
     @include glass;
     display: flex;
@@ -137,4 +147,40 @@
   gap: var(--sp-2);
   font-size: var(--fs-sm);
   color: var(--text-muted);
+}
+
+// Link de la sala debajo del QR, con botón de copiar
+.room-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+
+  &__url {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+  }
+
+  &__copy {
+    @include flex-center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    background: var(--surface-strong);
+    cursor: pointer;
+    transition: background var(--transition);
+    &:hover { background: var(--surface-hover); }
+  }
 }

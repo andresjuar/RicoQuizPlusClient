@@ -19,7 +19,7 @@ $bp-xl: 1280px;
   // Texto
   --text: #f4f3ff;
   --text-muted: #a9a6d1;
-  --text-dim: #6f6c9c;
+  --text-dim: #8f8cc2; // antes #6f6c9c: no llegaba a 4.5:1 sobre el fondo (Lighthouse)
   --text-on-light: #17123d;
 
   // Marca y acciones

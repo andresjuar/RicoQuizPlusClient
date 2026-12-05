@@ -1,5 +1,5 @@
 <div class="viewer" role="dialog" aria-modal="true" aria-label="Imagen ampliada">
-  <app-image-frame class="viewer__img" [src]="data.url" [alt]="data.title" fit="contain"
+  <app-image-frame class="viewer__img" [src]="data.url" [alt]="data.title" fit="contain" [width]="1600"
                    [lazy]="false" [retryable]="true" (failed)="failed.set(true)" />
 
   <div class="viewer__bar">

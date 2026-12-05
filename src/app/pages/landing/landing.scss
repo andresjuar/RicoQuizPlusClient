@@ -86,7 +86,7 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: var(--primary-gradient);
+    background: var(--primary-hover); // el degradado con azul claro no daba 4.5:1 con texto blanco
     font-weight: 700;
   }
 }

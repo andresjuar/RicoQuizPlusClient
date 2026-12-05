@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ConnectionStatus as Status } from '../../models/socket-events.model';
 import { SocketService } from '../../services/socket.service';
 
@@ -16,6 +16,7 @@ const VIEW: Record<Status, { label: string; tone: Tone }> = {
  * Lee SocketService.status(), así que cambia solo al conectar, perder la conexión o reconectar.
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-connection-status',
   template: `
     <span class="cs" [attr.data-tone]="view().tone" role="status" aria-live="polite"

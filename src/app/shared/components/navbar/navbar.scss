@@ -29,7 +29,8 @@
     width: auto;
   }
 
-  // En móvil es un panel desplegable; desde md, una fila
+  // En móvil y tablet es un panel desplegable; desde lg (1024 px), una fila. Con sesión hay muchos
+  // elementos (links, conexión, Crear quiz, usuario) y entre 768 y 1024 px no cabían en una línea
   &__links {
     display: none;
     position: absolute;
@@ -48,13 +49,14 @@
       border-radius: var(--radius-full);
       font-size: var(--fs-sm);
       color: var(--text-muted);
+      white-space: nowrap;
       transition: color var(--transition), background var(--transition);
 
       &:hover { color: var(--text); }
       &.is-active { color: var(--text); background: var(--surface-strong); }
     }
 
-    @include up(md) {
+    @include up(lg) {
       display: flex;
       position: static;
       flex-direction: row;
@@ -71,7 +73,7 @@
     gap: var(--sp-2);
     margin-left: auto;
 
-    .btn { padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); }
+    .btn { padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sm); white-space: nowrap; }
   }
 
   &__toggle {
@@ -80,7 +82,7 @@
     font-size: var(--fs-lg);
     cursor: pointer;
 
-    @include up(md) { display: none; }
+    @include up(lg) { display: none; }
   }
 
   &__user { position: relative; }
@@ -94,7 +96,16 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-full);
     font-size: var(--fs-sm);
+    white-space: nowrap;
     cursor: pointer;
+  }
+
+  // Un nombre largo no empuja la fila: se corta con "…"
+  &__user-name {
+    display: inline-block;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   &__dropdown {
@@ -128,5 +139,5 @@
 
 .hide-mobile {
   display: none !important;
-  @include up(md) { display: inline-flex !important; }
+  @include up(lg) { display: inline-flex !important; }
 }
