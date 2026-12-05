@@ -461,6 +461,52 @@ Meta: Accesibilidad ≥ 90 y Rendimiento ≥ 80.
 - **Cobertura de servicios y guardias:** `shared/services` tiene 40% de cobertura y, junto con guardias e interceptores, 53% (debajo del 60% del enunciado). `AuthService`, `QuizService`, `SocketService`, `GameRoom`, `authGuard` y `guestGuard` no tienen prueba unitaria propia; fue el alcance acordado con el profesor (ver [Pruebas](#pruebas)). Su comportamiento sí se cubre en las e2e contra la API real: login, sesión y redirección, y permisos.
 - **API dormida:** la primera petición después de un rato sin uso puede tardar hasta un minuto porque Render apaga el servidor gratuito. La app muestra "Despertando el servidor…" y las e2e tienen tiempos de espera largos por eso.
 - **Tiempo real en e2e:** el flujo de dos sesiones simultáneas no tiene prueba e2e; se eligió el flujo de archivos. Se prueba a mano como se explica en [docs/tiempo-real.md](./docs/tiempo-real.md).
+### Unitarias y de componentes (Vitest)
+
+Usan el builder `@angular/build:unit-test` con Vitest y jsdom. No hacen peticiones reales: las respuestas de la API se simulan con `HttpTestingController` o con mocks de los servicios.
+
+```bash
+npm test               # modo watch
+npm run test:ci        # una sola vez
+npm run test:coverage  # con cobertura (HTML en coverage/index.html)
+```
+
+### e2e contra la API real (Cypress)
+
+Corren contra la **API real** (`https://proyecto-final-servidor-k6wl.onrender.com`), no contra mocks ni el servidor de prueba. `cy.intercept` solo se usa para **esperar y revisar** peticiones, nunca para reemplazar su respuesta.
+
+**1. Variables.** Copia [`.env.e2e.example`](./.env.e2e.example) a `.env.e2e` (está en `.gitignore`, no se sube) y llénalo:
+
+| Variable | Para qué |
+| --- | --- |
+| `E2E_BASE_URL` | URL del cliente que se prueba: `http://localhost:4200` (con `npm start` corriendo) o `https://ricoquiz.netlify.app` |
+| `E2E_API_URL` | URL de la API real |
+| `E2E_USER_EMAIL` / `E2E_USER_PASSWORD` | Cuenta A (ver [Usuarios de prueba](#usuarios-de-prueba)) |
+| `E2E_USER2_EMAIL` / `E2E_USER2_PASSWORD` | Cuenta B, distinta de A, para el flujo de permisos |
+
+**2. Datos previos.** Solo las dos cuentas de prueba, ya registradas y activadas en la API. Cada prueba crea sus propios quizzes con un título único (`E2E crud <timestamp>`, `E2E portada <timestamp>`…) y los borra por API al terminar (`afterEach`/`after`), aunque falle a la mitad. Por eso se pueden correr varias veces seguidas y en cualquier orden.
+
+**3. Correr.**
+
+```bash
+npm run e2e        # sin interfaz; el reporte queda en la terminal
+npm run e2e:open   # con la interfaz de Cypress
+```
+
+> La primera petición puede tardar hasta un minuto si Render está dormido; los timeouts de `cypress.config.ts` ya lo contemplan.
+
+> Si Cypress dice *"No version of Cypress is installed"* (pasa si se instaló con `npm ci` y `CYPRESS_INSTALL_BINARY=0`, como en el CI), descarga la aplicación con `npx cypress install` y comprueba con `npx cypress verify`.
+
+| Archivo | Flujo | Qué comprueba |
+| --- | --- | --- |
+| `cypress/e2e/crud-quiz.cy.ts` | CRUD completo | Login **por la interfaz**, crear un quiz, verlo en *Mis quizzes*, editarlo y eliminarlo con confirmación |
+| `cypress/e2e/sesion-redireccion.cy.ts` | Sesión y redirección | Ruta privada sin sesión → `/login?returnUrl=…`; credenciales inválidas muestran el mensaje que regresa la API; al iniciar sesión por la interfaz regresa a la ruta original; al cerrar sesión la ruta vuelve a pedir login |
+| `cypress/e2e/permisos-403.cy.ts` | Permisos | La cuenta B no ve *Editar*/*Eliminar* en el quiz de A, `/quizzes/:id/edit` la manda a `/403` y la API responde 403 |
+| `cypress/e2e/archivos-portada.cy.ts` | Archivos | Un archivo que no es imagen se rechaza antes de enviarlo; subir una portada, verla en el detalle, descargarla (responde 200 con una imagen) y eliminarla con confirmación |
+
+El login por la interfaz se prueba en el CRUD y en el flujo de sesión; las demás pruebas inician sesión por la API (`cy.session`) para ir más rápido. Para el cuarto flujo se eligió **archivos** y no tiempo real porque Cypress no abre dos navegadores en la misma prueba; los cuatro flujos corren contra la API real.
+
+Las e2e no corren en el CI porque dependen de que la API esté despierta y de las credenciales; se corren localmente antes de fusionar.
 
 ## Despliegue
 
