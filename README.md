@@ -327,7 +327,7 @@ npm run test:ci        # una sola vez (lo que corre la CI)
 npm run test:coverage  # una sola vez, con cobertura en coverage/
 ```
 
-Corren con el builder de Angular (`ng test`) sobre **Vitest + jsdom**; no necesitan navegador ni la API. Los archivos `*.spec.ts` viven junto al código que prueban.
+Corren con el builder de Angular (`@angular/build:unit-test`, vía `ng test`) sobre **Vitest + jsdom**; no necesitan navegador ni la API. Los archivos `*.spec.ts` viven junto al código que prueban.
 
 | Tipo | Archivo | Qué comprueba |
 | --- | --- | --- |
@@ -345,24 +345,24 @@ Corren con el builder de Angular (`ng test`) sobre **Vitest + jsdom**; no necesi
 
 | Carpeta | Statements |
 | --- | --- |
-| Todo el proyecto | 66% |
+| Todo el proyecto | 61% |
 | `shared/directives` | 100% |
 | `shared/guards` | 100% |
 | `shared/interceptors` | 85% |
 | `shared/validators` | 96% |
-| `shared/services` | 40% |
+| `shared/services` | 35% |
 
-El reporte solo cuenta los archivos que cargan las pruebas: en `shared/guards` aparece únicamente `ownerGuard` (100%); `authGuard` y `guestGuard` no tienen prueba unitaria propia. Juntando servicios, guardias e interceptores, la cobertura es de **53%**.
+El reporte solo cuenta los archivos que cargan las pruebas: en `shared/guards` aparece únicamente `ownerGuard` (100%); `authGuard` y `guestGuard` no tienen prueba unitaria propia. Juntando servicios, guardias e interceptores, la cobertura es de **48%**.
 
 ### E2E contra la API real (Cypress)
 
-Se eligió **Cypress** porque el flujo de tiempo real no se prueba en e2e (se probó el de archivos), así que no se necesitan dos navegadores en la misma prueba.
+Se usa **Cypress**. Para el cuarto flujo se eligió **archivos** y no tiempo real, porque Cypress no abre dos navegadores en la misma prueba.
 
 **Qué API usan:** la API real de RicoQuiz+ en Render (`https://proyecto-final-servidor-k6wl.onrender.com`), la misma que usa la app desplegada. No hay mocks ni servidor de prueba: todos los flujos, incluido el de archivos, corren contra la API real. `cy.intercept` solo se usa para **esperar y revisar** peticiones (`cy.wait('@createQuiz').its('response.statusCode')`), nunca para reemplazar la respuesta.
 
 **Cómo correrlas:**
 
-1. Copia la plantilla y llénala (el `.env.e2e` está en `.gitignore`, no se sube):
+1. Copia la plantilla [`.env.e2e.example`](./.env.e2e.example) a `.env.e2e` y llénala (el `.env.e2e` está en `.gitignore`, no se sube):
 
    ```bash
    cp .env.e2e.example .env.e2e
@@ -375,7 +375,14 @@ Se eligió **Cypress** porque el flujo de tiempo real no se prueba en e2e (se pr
    | `E2E_USER_EMAIL`, `E2E_USER_PASSWORD` | Usuario de prueba A |
    | `E2E_USER2_EMAIL`, `E2E_USER2_PASSWORD` | Usuario de prueba B (para los permisos) |
 
-2. Corre `npm run e2e` (sin ventana) o `npm run e2e:open` (viendo el navegador).
+2. Corre las pruebas:
+
+   ```bash
+   npm run e2e        # sin interfaz; el reporte queda en la terminal
+   npm run e2e:open   # con la interfaz de Cypress
+   ```
+
+   Si Cypress dice *"No version of Cypress is installed"* (pasa si se instaló con `npm ci` y `CYPRESS_INSTALL_BINARY=0`, como en el CI), descarga la aplicación con `npx cypress install` y comprueba con `npx cypress verify`.
 
 **Datos previos:** solo se necesitan las **dos cuentas de prueba** ya registradas y activadas, con correo y contraseña (las de [Usuarios de prueba](#usuarios-de-prueba)). No hace falta ningún quiz previo: cada prueba crea los suyos.
 
@@ -383,7 +390,7 @@ Se eligió **Cypress** porque el flujo de tiempo real no se prueba en e2e (se pr
 
 **Reglas que siguen las pruebas:**
 
-- Cada prueba **crea sus propios datos** con un nombre único (`E2E <flujo> <timestamp>`) y los **borra al terminar** por la API (`afterEach` / `after` con `cy.cleanupQuizzes`). La limpieza borra todos los quizzes de esa cuenta con el prefijo del flujo, así que también se lleva los restos de una corrida que haya fallado. Por eso se pueden correr varias veces seguidas y en cualquier orden.
+- Cada prueba **crea sus propios datos** con un nombre único (`E2E crud <timestamp>`, `E2E portada <timestamp>`…) y los **borra al terminar** por la API (`afterEach` / `after` con `cy.cleanupQuizzes`). La limpieza borra todos los quizzes de esa cuenta con el prefijo del flujo, así que también se lleva los restos de una corrida que haya fallado. Por eso se pueden correr varias veces seguidas y en cualquier orden.
 - El **login por la interfaz** se prueba en el CRUD y en el flujo de sesión. En las demás pruebas se inicia sesión por la API (`cy.loginByApi`, guardado con `cy.session`) para que corran más rápido.
 - Las URLs y las credenciales salen de variables de entorno (`cypress.config.ts` falla con un mensaje claro si falta alguna).
 
@@ -394,7 +401,7 @@ Se eligió **Cypress** porque el flujo de tiempo real no se prueba en e2e (se pr
 | `cypress/e2e/crud-quiz.cy.ts` | CRUD completo | Login por la UI, crear un quiz, verlo en *Mis quizzes*, editarlo y eliminarlo con confirmación (revisa el 201/200 de la API) |
 | `cypress/e2e/sesion-redireccion.cy.ts` | Sesión y redirección | Ruta privada sin sesión → login con `returnUrl`; credenciales inválidas muestran el mensaje que regresa la API; al iniciar sesión regresa a la ruta original; tras cerrar sesión vuelve a pedir login |
 | `cypress/e2e/permisos-403.cy.ts` | Permisos | Con el usuario B no aparecen *Editar* ni *Eliminar* en el quiz de A, `/quizzes/:id/edit` muestra la vista 403 y la API responde 403; el dueño sí ve las acciones |
-| `cypress/e2e/archivos-portada.cy.ts` | Archivos | Rechaza un archivo que no es imagen antes de enviarlo; sube la portada, se ve en el detalle, se puede descargar y se elimina |
+| `cypress/e2e/archivos-portada.cy.ts` | Archivos | Rechaza un archivo que no es imagen antes de enviarlo; sube la portada, se ve en el detalle, se descarga (responde 200 con una imagen) y se elimina con confirmación |
 
 ## Integración continua
 
@@ -405,7 +412,7 @@ Se eligió **Cypress** porque el flujo de tiempo real no se prueba en e2e (se pr
 3. `npm run build` (producción)
 4. `npm run test:coverage` (unitarias y de componentes) y sube el reporte de cobertura como artefacto
 
-Un PR con el workflow en rojo no se fusiona. Las e2e **no** corren en la CI porque dependen de que la API de Render esté despierta y de las credenciales; se corren localmente con `npm run e2e`.
+Un PR con el workflow en rojo no se fusiona. Las e2e **no** corren en la CI porque dependen de que la API de Render esté despierta y de las credenciales; se corren localmente con `npm run e2e` antes de fusionar.
 
 > Para esta entrega como el CI era opcional, la dejamos funcionando como trabajo extra.
 
@@ -417,7 +424,7 @@ Todas las mediciones son con el build de producción (`npm run build`).
 | --- | --- | --- | --- | --- |
 | 1 | **Carga diferida de rutas** con `loadComponent` en todas las páginas (`app.routes.ts`) | Que la primera visita solo descargue el código de la página que se abre | Desde el inicio lo desarrollamos así | Bundle inicial de **437 kB** (119 kB comprimido); cada página es un chunk aparte |
 | 2 | **Imágenes**: logo en WebP al tamaño en que se muestra, y las imágenes de Cloudinary se piden con `f_auto,q_auto,c_limit,w_N` (`shared/utils/image-url.ts`): 480 px en tarjetas y miniaturas, 800 px en la portada del detalle y 1600 px en el visor. La portada del detalle se pide con `fetchpriority="high"` y las demás con `loading="lazy"` | Lighthouse marcaba "Improve image delivery" (~230 KiB de ahorro en las dos vistas) | Logo PNG de **143 KB**; portada de ejemplo PNG de **139 KB** | Logo WebP de **16.7 KB**; la misma portada en WebP pesa **53 KB** a 800 px y **26 KB** a 480 px. *Descargar* sigue dando el archivo original |
-| 3 | **Fuente sin bloquear el render**: la hoja de Google Fonts se carga con `media="print"` y cambia a `all` al cargar; mientras tanto se usa la fuente del sistema | Era un recurso que bloqueaba el primer render (First Contentful Paint de 4.0 s en la landing) | Ver Lighthouse "antes" | Ver Lighthouse "después" |
+| 3 | **Fuente sin bloquear el render**: la hoja de Google Fonts se carga con `media="print"` y cambia a `all` al cargar; mientras tanto se usa la fuente del sistema | Era un recurso que bloqueaba el primer render (First Contentful Paint de 4.0 s en la landing) | Landing: FCP **4.0 s**, LCP **4.1 s** | Landing: FCP **2.3 s**, LCP **3.1 s** (ver [Lighthouse](#lighthouse-y-accesibilidad)) |
 | 4 | **Renderizado**: `ChangeDetectionStrategy.OnPush` en los componentes de presentación que solo dependen de `input()` y signals (`image-frame`, `view-state`, `quiz-card`, `match-row`, `avatar`, `auth-card`, `topic-picker`, `paginator`, `connection-status`). Las listas de datos ya usaban `track` por id en sus `@for` (`quiz._id`, `match.matchId`, `p.socketId`) | Angular ya no revisa estos componentes en cada ciclo de detección de cambios, solo cuando cambia un input o un signal que leen; con `track` por id, al recargar una lista solo se vuelven a crear los elementos que cambiaron | — | Mismo comportamiento; las pruebas siguen pasando |
 
 **Sobre la carga diferida:** desde la primera entrega todas las rutas se definieron con `loadComponent`, así que no existe un "antes" sin carga diferida que medir. Lo acordamos con el profesor y se explica en el documento de entrega.
@@ -426,14 +433,30 @@ Todas las mediciones son con el build de producción (`npm run build`).
 
 Reportes en [`docs/lighthouse/`](./docs/lighthouse/), en **modo móvil** (Moto G Power emulado, 4G lenta) sobre el build de producción desplegado en Netlify. Vistas: la landing (`/`) y el detalle de un quiz (`/quizzes/:id`).
 
-| Vista | Versión | Rendimiento | Accesibilidad | Buenas prácticas | SEO |
-| --- | --- | --- | --- | --- | --- |
-| Landing | Antes | 77 | 96 | 100 | 83 |
-| Landing | Después | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ |
-| Detalle de quiz | Antes | 75 | 95 | 100 | 83 |
-| Detalle de quiz | Después | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ |
+| Vista | Versión | Reporte | Rendimiento | Accesibilidad | Buenas prácticas | SEO |
+| --- | --- | --- | --- | --- | --- | --- |
+| Landing | Antes | [landing-antes.pdf](./docs/lighthouse/landing-antes.pdf) | 77 | 96 | 100 | 83 |
+| Landing | **Después** | [landing-despues.pdf](./docs/lighthouse/landing-despues.pdf) | **89** | **96** | **100** | **100** |
+| Detalle de quiz | Antes | [detalle-quiz-antes.pdf](./docs/lighthouse/detalle-quiz-antes.pdf) | 75 | 95 | 100 | 83 |
+| Detalle de quiz | **Después** | [detalle-quiz-despues.pdf](./docs/lighthouse/detalle-quiz-despues.pdf) | **83** | **95** | **100** | **100** |
 
-Meta: Accesibilidad ≥ 90 y Rendimiento ≥ 80.
+**Meta: Accesibilidad ≥ 90 y Rendimiento ≥ 80. Las dos vistas la cumplen en la versión final.**
+
+Métricas de rendimiento (antes → después):
+
+| Métrica | Landing | Detalle de quiz |
+| --- | --- | --- |
+| First Contentful Paint | 4.0 s → **2.3 s** | 2.4 s → 2.5 s |
+| Largest Contentful Paint | 4.1 s → **3.1 s** | 4.8 s → **4.0 s** |
+| Cumulative Layout Shift | 0.026 → **0** | 0.137 → **0** |
+| Total Blocking Time | 50 ms → 170 ms | 50 ms → 90 ms |
+| Speed Index | 4.0 s → **2.3 s** | 2.5 s → 2.8 s |
+
+- En la **landing** la mejora viene sobre todo de cargar la fuente sin bloquear el render: el primer contenido aparece 1.7 s antes.
+- En el **detalle**, el LCP es la portada del quiz; bajó 0.8 s porque ahora se pide en WebP, al ancho necesario y con prioridad alta.
+- El **SEO** pasó de 83 a 100 en las dos vistas por la meta description y el `robots.txt`.
+- El Total Blocking Time subió un poco. Lighthouse varía entre corridas, y el reporte "después" de la landing se tomó **con sesión iniciada** (el "antes" fue sin sesión): con sesión se abre la conexión de Socket.IO y se pinta el panel del usuario, lo que agrega trabajo al hilo principal.
+- **Lo que queda:** Lighthouse todavía marca un elemento con contraste insuficiente en cada vista. Revisamos todas las vistas públicas con un script de contraste (WCAG 4.5:1) y no encontramos ninguno. La accesibilidad se mantiene en 95–96, arriba de la meta. En el detalle también marca "Reduce unused JavaScript" (~115 KiB): es código del bundle inicial que esa vista no usa. Reducirlo es el siguiente paso si se quiere subir más el rendimiento. También hay veces que el puntaje de rendimiento es menor a 80, pero repetimos las pruebas en modo incógnito mientras hacíamos cambios hasta alcanzar la meta.
 
 **Qué marcaba Lighthouse "antes" y qué se hizo:**
 
@@ -458,55 +481,9 @@ Meta: Accesibilidad ≥ 90 y Rendimiento ≥ 80.
 
 ## Problemas conocidos
 
-- **Cobertura de servicios y guardias:** `shared/services` tiene 40% de cobertura y, junto con guardias e interceptores, 53% (debajo del 60% del enunciado). `AuthService`, `QuizService`, `SocketService`, `GameRoom`, `authGuard` y `guestGuard` no tienen prueba unitaria propia; fue el alcance acordado con el profesor (ver [Pruebas](#pruebas)). Su comportamiento sí se cubre en las e2e contra la API real: login, sesión y redirección, y permisos.
+- **Cobertura de servicios y guardias:** `shared/services` tiene 35% de cobertura y, junto con guardias e interceptores, 48% (debajo del 60% del enunciado). `AuthService`, `QuizService`, `SocketService`, `GameRoom`, `authGuard` y `guestGuard` no tienen prueba unitaria propia; fue el alcance acordado con el profesor (ver [Pruebas](#pruebas)). Su comportamiento sí se cubre en las e2e contra la API real: login, sesión y redirección, y permisos.
 - **API dormida:** la primera petición después de un rato sin uso puede tardar hasta un minuto porque Render apaga el servidor gratuito. La app muestra "Despertando el servidor…" y las e2e tienen tiempos de espera largos por eso.
 - **Tiempo real en e2e:** el flujo de dos sesiones simultáneas no tiene prueba e2e; se eligió el flujo de archivos. Se prueba a mano como se explica en [docs/tiempo-real.md](./docs/tiempo-real.md).
-### Unitarias y de componentes (Vitest)
-
-Usan el builder `@angular/build:unit-test` con Vitest y jsdom. No hacen peticiones reales: las respuestas de la API se simulan con `HttpTestingController` o con mocks de los servicios.
-
-```bash
-npm test               # modo watch
-npm run test:ci        # una sola vez
-npm run test:coverage  # con cobertura (HTML en coverage/index.html)
-```
-
-### e2e contra la API real (Cypress)
-
-Corren contra la **API real** (`https://proyecto-final-servidor-k6wl.onrender.com`), no contra mocks ni el servidor de prueba. `cy.intercept` solo se usa para **esperar y revisar** peticiones, nunca para reemplazar su respuesta.
-
-**1. Variables.** Copia [`.env.e2e.example`](./.env.e2e.example) a `.env.e2e` (está en `.gitignore`, no se sube) y llénalo:
-
-| Variable | Para qué |
-| --- | --- |
-| `E2E_BASE_URL` | URL del cliente que se prueba: `http://localhost:4200` (con `npm start` corriendo) o `https://ricoquiz.netlify.app` |
-| `E2E_API_URL` | URL de la API real |
-| `E2E_USER_EMAIL` / `E2E_USER_PASSWORD` | Cuenta A (ver [Usuarios de prueba](#usuarios-de-prueba)) |
-| `E2E_USER2_EMAIL` / `E2E_USER2_PASSWORD` | Cuenta B, distinta de A, para el flujo de permisos |
-
-**2. Datos previos.** Solo las dos cuentas de prueba, ya registradas y activadas en la API. Cada prueba crea sus propios quizzes con un título único (`E2E crud <timestamp>`, `E2E portada <timestamp>`…) y los borra por API al terminar (`afterEach`/`after`), aunque falle a la mitad. Por eso se pueden correr varias veces seguidas y en cualquier orden.
-
-**3. Correr.**
-
-```bash
-npm run e2e        # sin interfaz; el reporte queda en la terminal
-npm run e2e:open   # con la interfaz de Cypress
-```
-
-> La primera petición puede tardar hasta un minuto si Render está dormido; los timeouts de `cypress.config.ts` ya lo contemplan.
-
-> Si Cypress dice *"No version of Cypress is installed"* (pasa si se instaló con `npm ci` y `CYPRESS_INSTALL_BINARY=0`, como en el CI), descarga la aplicación con `npx cypress install` y comprueba con `npx cypress verify`.
-
-| Archivo | Flujo | Qué comprueba |
-| --- | --- | --- |
-| `cypress/e2e/crud-quiz.cy.ts` | CRUD completo | Login **por la interfaz**, crear un quiz, verlo en *Mis quizzes*, editarlo y eliminarlo con confirmación |
-| `cypress/e2e/sesion-redireccion.cy.ts` | Sesión y redirección | Ruta privada sin sesión → `/login?returnUrl=…`; credenciales inválidas muestran el mensaje que regresa la API; al iniciar sesión por la interfaz regresa a la ruta original; al cerrar sesión la ruta vuelve a pedir login |
-| `cypress/e2e/permisos-403.cy.ts` | Permisos | La cuenta B no ve *Editar*/*Eliminar* en el quiz de A, `/quizzes/:id/edit` la manda a `/403` y la API responde 403 |
-| `cypress/e2e/archivos-portada.cy.ts` | Archivos | Un archivo que no es imagen se rechaza antes de enviarlo; subir una portada, verla en el detalle, descargarla (responde 200 con una imagen) y eliminarla con confirmación |
-
-El login por la interfaz se prueba en el CRUD y en el flujo de sesión; las demás pruebas inician sesión por la API (`cy.session`) para ir más rápido. Para el cuarto flujo se eligió **archivos** y no tiempo real porque Cypress no abre dos navegadores en la misma prueba; los cuatro flujos corren contra la API real.
-
-Las e2e no corren en el CI porque dependen de que la API esté despierta y de las credenciales; se corren localmente antes de fusionar.
 
 ## Despliegue
 
