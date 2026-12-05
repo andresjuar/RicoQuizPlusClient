@@ -484,11 +484,13 @@ Métricas de rendimiento (antes → después):
 - **Cobertura de servicios y guardias:** `shared/services` tiene 35% de cobertura y, junto con guardias e interceptores, 48% (debajo del 60% del enunciado). `AuthService`, `QuizService`, `SocketService`, `GameRoom`, `authGuard` y `guestGuard` no tienen prueba unitaria propia; fue el alcance acordado con el profesor (ver [Pruebas](#pruebas)). Su comportamiento sí se cubre en las e2e contra la API real: login, sesión y redirección, y permisos.
 - **API dormida:** la primera petición después de un rato sin uso puede tardar hasta un minuto porque Render apaga el servidor gratuito. La app muestra "Despertando el servidor…" y las e2e tienen tiempos de espera largos por eso.
 - **Tiempo real en e2e:** el flujo de dos sesiones simultáneas no tiene prueba e2e; se eligió el flujo de archivos. Se prueba a mano como se explica en [docs/tiempo-real.md](./docs/tiempo-real.md).
+- **Aviso de COOP al iniciar sesión con Google:** solo al iniciar sesión con Google, la consola puede mostrar `Cross-Origin-Opener-Policy policy would block the window.postMessage call` (`client:397`). Lo imprime el script de Google (`accounts.google.com/gsi/client`) al comunicarse con su ventana emergente de inicio de sesión, no nuestro código, y **no afecta el login**: la sesión se inicia normalmente. Netlify ya sirve la cabecera `Cross-Origin-Opener-Policy: same-origin-allow-popups` que recomienda Google para este flujo, pero el aviso sigue. La alternativa sería activar FedCM en el botón (`use_fedcm_for_button`), que cambia el flujo de login; decidimos no hacerlo antes de la presentación porque la alcanzamos a probar bien y nos cambiaría mucho para antes de presentar
 
 ## Despliegue
 
 - **API:** Render, en https://proyecto-final-servidor-k6wl.onrender.com
 - **Cliente:** Netlify, en https://ricoquiz.netlify.app. `netlify.toml` define el build (`npm run build`, carpeta `dist/RicoQuizPlusClient/browser`) y la regla que redirige todas las rutas a `index.html`, necesaria porque es una SPA.
+- **Cabecera COOP:** `netlify.toml` también manda `Cross-Origin-Opener-Policy: same-origin-allow-popups` en todas las rutas, como pide Google para el login con ventana emergente (ver [Problemas conocidos](#problemas-conocidos)).
 - **Budget de estilos:** en `angular.json` el aviso de `anyComponentStyle` está en 6 kB (el valor por defecto es 4 kB) y el error sigue en 8 kB. Tres componentes (`lobby`, `quiz-form` y `question-editor`) pasan de 4 kB sin comprimir; su CSS va en chunks de carga diferida que solo se descargan en esas rutas, y comprimido la diferencia es de unos cientos de bytes, así que no afecta a la landing ni al detalle del quiz. Con esto el build de producción sale sin advertencias.
 
 ## Flujo de trabajo
