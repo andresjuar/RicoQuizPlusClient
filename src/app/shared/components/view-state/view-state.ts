@@ -1,4 +1,4 @@
-import { Component, Resource, computed, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Resource, computed, effect, input, signal } from '@angular/core';
 
 export type ViewStatus = 'loading' | 'error' | 'empty' | 'ready';
 
@@ -28,6 +28,7 @@ function defaultIsEmpty(value: unknown): boolean {
  * dentro de @if (vs.isReady()) y este componente decide qué es "vacío".
  */
 @Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-view-state',
   templateUrl: './view-state.html',
   styleUrl: './view-state.scss',

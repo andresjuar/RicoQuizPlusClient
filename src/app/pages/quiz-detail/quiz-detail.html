@@ -52,7 +52,7 @@
               <!-- Miniatura: abre el visor (ver en grande, descargar y, si eres el dueño, eliminar) -->
               <button type="button" class="question__img" [attr.aria-label]="'Ver imagen de la pregunta ' + (qi + 1)"
                       (click)="viewQuestionImage(q, qi)">
-                <app-image-frame [src]="url" [alt]="'Imagen de la pregunta ' + (qi + 1)" />
+                <app-image-frame [src]="url" [alt]="'Imagen de la pregunta ' + (qi + 1)" [width]="480" />
               </button>
             }
             <ul class="options">

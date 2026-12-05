@@ -1,4 +1,5 @@
-import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output } from '@angular/core';
+import { optimizedImageUrl } from '../../utils/image-url';
 
 type State = 'loading' | 'loaded' | 'error';
 
@@ -11,6 +12,8 @@ type State = 'loading' | 'loaded' | 'error';
  */
 @Component({
   selector: 'app-image-frame',
+  // Solo depende de inputs y signals: con OnPush Angular no lo revisa en cada ciclo de la página
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (state() === 'loading') {
       <span class="frame__skeleton" aria-hidden="true"></span>
@@ -25,6 +28,7 @@ type State = 'loading' | 'loaded' | 'error';
       </span>
     } @else {
       <img [src]="currentSrc()" [alt]="alt()" [attr.loading]="lazy() ? 'lazy' : null"
+           [attr.fetchpriority]="lazy() ? null : 'high'" decoding="async"
            [class.is-hidden]="state() !== 'loaded'" [style.object-fit]="fit()"
            (load)="state.set('loaded')" (error)="onError()" />
     }
@@ -64,6 +68,8 @@ export class ImageFrame {
   readonly alt = input('');
   readonly fit = input<'cover' | 'contain'>('cover');
   readonly lazy = input(true);
+  /** Ancho máximo (px) que se pide a Cloudinary; null = imagen original */
+  readonly width = input<number | null>(800);
   /** Muestra "Reintentar" en el estado de error */
   readonly retryable = input(false);
 
@@ -77,8 +83,9 @@ export class ImageFrame {
   // Al reintentar se agrega ?retry=N para que el navegador vuelva a pedir la imagen
   protected readonly currentSrc = computed(() => {
     const n = this.attempt();
-    if (!n) return this.src();
-    return `${this.src()}${this.src().includes('?') ? '&' : '?'}retry=${n}`;
+    const src = optimizedImageUrl(this.src(), this.width());
+    if (!n) return src;
+    return `${src}${src.includes('?') ? '&' : '?'}retry=${n}`;
   });
 
   protected onError(): void {
