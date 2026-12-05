@@ -185,6 +185,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 .chip {
+  // inline-flex: en un <a> inline el padding vertical no ocupa espacio y, al pasar a otra fila, los chips se enciman
+  display: inline-flex;
+  align-items: center;
   padding: var(--sp-2) var(--sp-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
