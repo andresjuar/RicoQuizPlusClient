@@ -30,7 +30,7 @@ import { SocketService } from './socket.service';
 import { ToastService } from './toast.service';
 
 /** Errores que significan "esta sala ya no sirve": se muestra la pantalla de error y no se reintenta */
-const FATAL_CODES: SocketErrorPayload['code'][] = ['ROOM_NOT_FOUND', 'ROOM_FINISHED', 'ROOM_CANCELLED'];
+const FATAL_CODES: SocketErrorPayload['code'][] = ['ROOM_NOT_FOUND', 'ROOM_FINISHED', 'ROOM_CANCELLED', 'KICKED'];
 
 /** Valor de myAnswer cuando el servidor dice que ya respondiste pero no sabemos qué (reconexión) */
 const UNKNOWN_ANSWER = -1;
@@ -162,6 +162,12 @@ export class GameRoom {
     this.send('game:play_again');
   }
 
+  /** Solo el host y en el lobby: saca a un jugador de la sala (el servidor valida ambas cosas) */
+  kick(player: PublicPlayer): void {
+    if (!this.isHost() || this._phase() !== 'lobby') return;
+    this.send('room:kick', { socketId: player.socketId });
+  }
+
   /** PATCH /matches/:id/quiz — solo el host y mientras la partida esté en espera */
   changeQuiz(quiz: QuizSummary, opts: { silent?: boolean } = {}): void {
     const matchId = this.requireMatchId();
@@ -254,7 +260,15 @@ export class GameRoom {
     on('room:player_disconnected').subscribe(p => this._players.set(p.players));
     on('room:player_left').subscribe(p => {
       this._players.set(p.players);
-      this.toast.info(`${p.left.displayName} salió de la sala`);
+      this.toast.info(`${p.left.displayName} ${p.kicked ? 'fue expulsado de' : 'salió de'} la sala`);
+    });
+
+    // Me expulsó el host: el servidor ya me sacó de la sala, así que no se reintenta el join
+    on('room:kicked').subscribe(p => {
+      this.joined = false;
+      this.joinPayload = null;
+      this.answers.clear();
+      this.fail(p.message);
     });
 
     on('game:loading').subscribe(() => this._phase.set('loading'));

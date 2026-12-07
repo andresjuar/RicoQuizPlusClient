@@ -81,7 +81,18 @@
     @if (players().length) {
       <ul class="lobby__grid">
         @for (p of players(); track p.socketId) {
-          <li><app-player-chip [player]="p" /></li>
+          <li class="lobby__player">
+            <app-player-chip [player]="p" />
+            <!-- Solo el host lo ve; aparece al pasar el mouse o con el foco del teclado -->
+            <button *appIsHost type="button" class="lobby__kick" [disabled]="offline()"
+                    [attr.aria-label]="'Sacar a ' + p.displayName + ' de la sala'" [title]="'Sacar a ' + p.displayName"
+                    (click)="confirmKick(p)">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </li>
         }
       </ul>
     } @else {

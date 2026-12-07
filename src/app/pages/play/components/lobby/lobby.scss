@@ -69,6 +69,30 @@
     gap: var(--sp-2);
   }
 
+  // Botón para sacar a un jugador (solo host): flota sobre la esquina del chip
+  &__player { position: relative; }
+
+  &__kick {
+    position: absolute;
+    inset: 0 8px 0 auto;
+    margin: auto 0;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--danger);
+    cursor: pointer;
+  }
+
+  // Con mouse, el botón solo aparece al pasar sobre el jugador (o al llegar con el teclado).
+  // En pantallas táctiles no hay hover, así que se deja visible.
+  @media (hover: hover) {
+    &__player:not(:hover) &__kick:not(:focus-visible) { opacity: 0; }
+  }
+
   &__footer { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 
   &__hint {
