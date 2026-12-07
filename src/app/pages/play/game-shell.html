@@ -28,7 +28,8 @@
       }
       @case ('lobby') {
         <app-lobby [code]="code()" [players]="room.players()" [quiz]="room.quiz()" [quizBusy]="room.quizBusy()"
-                   [offline]="offline()" (start)="room.start()" (changeQuiz)="openQuizPicker()" />
+                   [offline]="offline()" (start)="room.start()" (changeQuiz)="openQuizPicker()"
+                   (kick)="room.kick($event)" />
       }
       @case ('loading') {
         <app-loading />

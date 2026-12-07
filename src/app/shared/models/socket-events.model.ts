@@ -31,6 +31,11 @@ export interface RoomJoinPayload {
   guestName?: string;
 }
 
+/** El host saca a un jugador del lobby; se identifica con el socketId de PublicPlayer */
+export interface RoomKickPayload {
+  socketId: string;
+}
+
 export interface SubmitAnswerPayload {
   questionIndex: number;
   answerIndex: number;
@@ -64,6 +69,13 @@ export interface RoomPlayerDisconnectedPayload {
 export interface RoomPlayerLeftPayload {
   players: PublicPlayer[];
   left: { socketId: string; displayName: string };
+  /** true si salió porque el host lo expulsó (room:kick) */
+  kicked?: boolean;
+}
+
+/** Solo lo recibe el jugador expulsado */
+export interface RoomKickedPayload {
+  message: string;
 }
 
 export interface GameLeaderboardPayload {
@@ -85,6 +97,7 @@ export type SocketErrorCode =
   | 'NOT_HOST'
   | 'INVALID_STATE'
   | 'ALREADY_ANSWERED'
+  | 'KICKED'
   | 'UNKNOWN';
 
 export interface SocketErrorPayload {
@@ -95,6 +108,7 @@ export interface SocketErrorPayload {
 export interface ClientToServerEvents {
   'room:join': (payload: RoomJoinPayload) => void;
   'room:leave': () => void;
+  'room:kick': (payload: RoomKickPayload) => void;
   'game:start': () => void;
   'game:next_question': () => void;
   'game:submit_answer': (payload: SubmitAnswerPayload) => void;
@@ -107,6 +121,7 @@ export interface ServerToClientEvents {
   'room:player_joined': (payload: RoomPlayerJoinedPayload) => void;
   'room:player_disconnected': (payload: RoomPlayerDisconnectedPayload) => void;
   'room:player_left': (payload: RoomPlayerLeftPayload) => void;
+  'room:kicked': (payload: RoomKickedPayload) => void;
   'game:loading': (payload: { message: string }) => void;
   'game:ready': (payload: { totalQuestions: number }) => void;
   'game:question': (payload: PublicQuestion | HostQuestion) => void;

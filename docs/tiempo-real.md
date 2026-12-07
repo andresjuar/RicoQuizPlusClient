@@ -35,7 +35,7 @@ La fuente elegida y por qué está en el [README](../README.md#tiempo-real-socke
 
 ## Roles dentro de la partida (`*appIsHost` y `*appIsPlayer`)
 
-Las directivas estructurales `*appIsHost` y `*appIsPlayer` muestran un bloque según el rol en la sala (`RoomSession`). Se usan en el lobby (código de sala, cambiar quiz, iniciar partida contra "Esperando al anfitrión"), en la pregunta (imagen de la pregunta, contador de respuestas y "Revelar respuesta" contra "Respuesta enviada"), en el marcador ("Siguiente pregunta") y en los resultados ("Jugar de nuevo").
+Las directivas estructurales `*appIsHost` y `*appIsPlayer` muestran un bloque según el rol en la sala (`RoomSession`). Se usan en el lobby (código de sala, cambiar quiz, el botón para sacar a un jugador, que aparece al pasar el mouse sobre él, e iniciar partida contra "Esperando al anfitrión"), en la pregunta (imagen de la pregunta, contador de respuestas y "Revelar respuesta" contra "Respuesta enviada"), en el marcador ("Siguiente pregunta") y en los resultados ("Jugar de nuevo").
 
 Ocultar no basta: el servidor valida cada acción (`NOT_HOST`) y nunca manda a los jugadores la respuesta correcta antes del reveal (el host recibe `correctIndex`, los jugadores no).
 
@@ -57,6 +57,7 @@ Namespace `/matches`. Los tipos están en `src/app/shared/models/socket-events.m
 | --- | --- | --- | --- |
 | `room:join` | `{ roomCode, guestName? }` | Todos | Unirse, entrar tarde o reconectarse. `guestName` (2–30 caracteres) es obligatorio sin sesión |
 | `room:leave` | — | Todos | Salir de la sala. Si es el host, la sala se cancela |
+| `room:kick` | `{ socketId }` | Host | Sacar a un jugador del lobby (solo antes de iniciar). No puede volver a entrar a esa sala |
 | `game:start` | — | Host | Iniciar la partida (requiere quiz y al menos un jugador conectado) |
 | `game:next_question` | — | Host | Siguiente pregunta; tras la última, termina la partida |
 | `game:reveal_answer` | — | Host | Revelar antes de que acabe el tiempo |
@@ -70,7 +71,8 @@ Namespace `/matches`. Los tipos están en `src/app/shared/models/socket-events.m
 | `room:joined_ok` | `{ roomCode, role, displayName, score, isReconnect, isLateJoin, players, sync }` | Quien se une | Asigna el rol, pinta la lista y reconstruye la vista desde `sync` |
 | `room:player_joined` | `{ players, joined, reconnected }` | Los demás | Actualiza el lobby; el host ve "X entró a la sala" |
 | `room:player_disconnected` | `{ players, disconnected, graceSeconds }` | Todos | Marca al jugador como desconectado |
-| `room:player_left` | `{ players, left }` | Todos | Lo quita de la lista y avisa |
+| `room:player_left` | `{ players, left, kicked? }` | Todos | Lo quita de la lista y avisa ("salió" o "fue expulsado") |
+| `room:kicked` | `{ message }` | El jugador expulsado | Pantalla de error con el mensaje; no se reintenta el join |
 | `game:loading` | `{ message }` | Todos | Pantalla "Preparando la partida" |
 | `game:ready` | `{ totalQuestions }` | Todos | El cliente del host pide la primera pregunta |
 | `game:question` | `{ questionIndex, totalQuestions, question, imageUrl?, options, timeLimitSeconds, correctIndex? }` | Todos (`correctIndex` solo el host) | Muestra la pregunta y reinicia la respuesta |
@@ -81,7 +83,7 @@ Namespace `/matches`. Los tipos están en `src/app/shared/models/socket-events.m
 | `game:leaderboard` | `{ leaderboard, isFinalRound }` | Todos | Marcador; en la última ronda el botón dice "Ver resultados finales" |
 | `game:over` | `{ winner, leaderboard }` | Todos | Podio y clasificación final |
 | `game:play_again_ok` | `{ matchId, players }` | Todos | Regresa al lobby; el host reasigna el quiz a la partida nueva |
-| `error` | `{ code, message }` | Quien causó el error (o toda la sala si se cancela) | `ROOM_NOT_FOUND`, `ROOM_FINISHED` y `ROOM_CANCELLED` muestran la pantalla de error; el resto, un toast |
+| `error` | `{ code, message }` | Quien causó el error (o toda la sala si se cancela) | `ROOM_NOT_FOUND`, `ROOM_FINISHED`, `ROOM_CANCELLED` y `KICKED` (un expulsado intenta volver) muestran la pantalla de error; el resto, un toast |
 
 ## El quiz de la sala (lobby del host)
 
