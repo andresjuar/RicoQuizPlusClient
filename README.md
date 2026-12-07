@@ -1,5 +1,38 @@
 # RicoQuiz+ Client
 
+**URL pública:** https://ricoquiz.netlify.app
+
+**API (Render):** https://proyecto-final-servidor-k6wl.onrender.com
+
+## Integrantes
+
+- Andrés Juárez
+- Adán Juárez
+
+## Usuarios de prueba
+
+Sin sesión eres **invitado**; con cualquiera de estas cuentas eres **usuario**. Además, solo el dueño de un quiz puede editarlo o eliminarlo (ver [Roles y permisos](#roles-y-permisos)).
+
+| Rol | Cuenta | Contraseña | Qué se puede probar |
+| --- | --- | --- | --- |
+| Invitado | (sin sesión) | — | Explorar quizzes, ver detalle y unirse a una partida con código. Crear quiz, Mis quizzes e Historial redirigen al login |
+| Usuario (dueño) | `test@test.com` | `12345678` | Dueño de "Quiz Ejemplo Ciencia": crear, editar y eliminar quizzes, subir imágenes y crear partidas (host) |
+| Usuario (no dueño) | `test2@test.com` | `12345678` | No ve *Editar* ni *Eliminar* en los quizzes de A; `/quizzes/6af28de1e75af1cc127fe9db/edit` lleva a `/403`. Sirve como segundo jugador en tiempo real |
+
+## Resumen de la documentación
+
+| Tema | Resumen | Sección |
+| --- | --- | --- |
+| Correr el proyecto | Node 22.22.3+, `npm install` y `npm start` (abre `http://localhost:4200`). Build de producción con `npm run build` | [Puesta en marcha local](#puesta-en-marcha-local) |
+| Pruebas | `npm run test:ci` / `npm run test:coverage` (Vitest, unitarias y de componentes) y `npm run e2e` (Cypress contra la URL de producción y la API real; requiere `.env.e2e`) | [Pruebas](#pruebas) |
+| Variables de entorno | `src/environments/environment.ts` (producción) y `environment.development.ts` (desarrollo): `apiUrl`, `socketUrl`, `socketNamespace` y `googleClientId`. Solo valores públicos; los secretos viven en la API en Render | [Variables de entorno](#variables-de-entorno) y [Variables de entorno y secretos](#variables-de-entorno-y-secretos) |
+| Roles y permisos | `invitado` y `user` salen de la sesión (`AuthService.role()`); permiso por recurso: solo el dueño edita o elimina. Guardias `authGuard`/`guestGuard`, directiva `*appHasRole` y vistas 403/404. En la partida, `host` y `player` los asigna el servidor | [Autenticación y permisos](#autenticación-y-permisos) |
+| Contrato de eventos | Socket.IO de la API propia, namespace `/matches`, una sola conexión autenticada con el JWT. Tablas de eventos en [docs/tiempo-real.md](./docs/tiempo-real.md) | [Tiempo real](#tiempo-real-socketio) |
+| Despliegue | Netlify con integración de Git: cada merge a `main` se despliega solo. `main` está protegida y solo acepta PRs con el CI en verde, así que solo se despliega lo que pasó lint, build y pruebas | [Despliegue](#despliegue) |
+| Problemas conocidos | Cobertura de servicios debajo del 60%, la API de Render se duerme, sin e2e de tiempo real y aviso de COOP al iniciar sesión con Google | [Problemas conocidos](#problemas-conocidos) |
+
+## Descripción
+
 SPA en Angular para **RicoQuiz+**, una plataforma de trivia multijugador en tiempo real (estilo Kahoot). Proyecto integrador de *Tecnologías de desarrollo en el cliente* (ITESO), hecho por Andrés y Adán Juárez.
 
 El cliente consume la API propia de RicoQuiz+ (Express + MongoDB), construida en la materia de Tecnologías de desarrollo en el servidor.
@@ -17,7 +50,7 @@ El cliente consume la API propia de RicoQuiz+ (Express + MongoDB), construida en
 | Partida en vivo por Socket.IO: crear sala, unirse, jugar, marcador, fin y jugar de nuevo | Listo (ver [Tiempo real](#tiempo-real-socketio)) |
 | Indicador de conexión (navbar y partida), reconexión automática y resincronización | Listo |
 | Imágenes: portada del quiz e imagen de cada pregunta (arrastrar y soltar, validación, vista previa, progreso y cancelar) | Listo (ver [Imágenes](#imágenes-portada-y-preguntas)) |
-| Despliegue del cliente en Netlify | Listo |
+| Despliegue del cliente en Netlify, automático desde `main` y condicionado al CI | Listo (ver [Despliegue](#despliegue)) |
 | ESLint y CI (GitHub Actions: lint, build y pruebas en cada PR) | Listo (ver [Integración continua](#integración-continua)) |
 | Pruebas unitarias, de componentes y e2e contra la API real | Listo (ver [Pruebas](#pruebas)) |
 | Optimización, Lighthouse, accesibilidad y diseño responsivo | Listo (ver [Optimización](#optimización) y [Lighthouse y accesibilidad](#lighthouse-y-accesibilidad)) |
@@ -181,12 +214,9 @@ Login y registro muestran errores por campo, deshabilitan el botón mientras se 
 
 El repo no guarda secretos. Las variables del cliente están en `src/environments/` y su plantilla es `src/environments/environment.example.ts`. La URL de la API y el client ID de Google son identificadores públicos. Los secretos reales (`JWT_SECRET`, URI de Mongo, llaves de Gemini, Cloudinary y Brevo, entre otros) viven en las variables de entorno de la API en Render. La API incluye un `.env.example` con los nombres de esas variables, sin valores, y su `.env` está en `.gitignore`.
 
-### Usuarios de prueba
+### Cuentas para probar los permisos
 
-| Cuenta | Correo | Contraseña | Para probar |
-| --- | --- | --- | --- |
-| A | `test@test.com` | `12345678` | Dueña de "Quiz Ejemplo Ciencia" |
-| B | `test2@test.com` | `12345678` | Entrar a `/quizzes/6af28de1e75af1cc127fe9db/edit` lleva a `/403` |
+Son las de [Usuarios de prueba](#usuarios-de-prueba), al inicio: la cuenta A es `test@test.com` (dueña de "Quiz Ejemplo Ciencia") y la cuenta B es `test2@test.com`.
 
 ### Cómo comprobarlo
 
@@ -405,16 +435,14 @@ Se usa **Cypress**. Para el cuarto flujo se eligió **archivos** y no tiempo rea
 
 ## Integración continua
 
-`.github/workflows/ci.yml` corre en **cada PR hacia `main`** y en cada push a `main`:
+`.github/workflows/ci.yml` corre en **cada PR hacia `main`** y en cada push a `main`. El job se llama **Lint, build y pruebas**:
 
 1. `npm ci`
 2. `npm run lint`
 3. `npm run build` (producción)
 4. `npm run test:coverage` (unitarias y de componentes) y sube el reporte de cobertura como artefacto
 
-Un PR con el workflow en rojo no se fusiona. Las e2e **no** corren en la CI porque dependen de que la API de Render esté despierta y de las credenciales; se corren localmente con `npm run e2e` antes de fusionar.
-
-> Para esta entrega como el CI era opcional, la dejamos funcionando como trabajo extra.
+Ese check es **obligatorio** para fusionar a `main` (ver [Protección de `main`](#protección-de-main-despliegue-condicionado-al-ci)): un PR con el workflow en rojo no se puede fusionar y, por lo tanto, no se despliega. Las e2e **no** corren en la CI porque dependen de que la API de Render esté despierta y de las credenciales; se corren con `npm run e2e` contra la URL de producción (ver [E2E contra la API real](#e2e-contra-la-api-real-cypress)).
 
 ## Optimización
 
@@ -488,9 +516,73 @@ Métricas de rendimiento (antes → después):
 
 ## Despliegue
 
-- **API:** Render, en https://proyecto-final-servidor-k6wl.onrender.com
-- **Cliente:** Netlify, en https://ricoquiz.netlify.app. `netlify.toml` define el build (`npm run build`, carpeta `dist/RicoQuizPlusClient/browser`) y la regla que redirige todas las rutas a `index.html`, necesaria porque es una SPA.
+| Pieza | Dónde | URL |
+| --- | --- | --- |
+| Cliente (esta SPA) | Netlify | https://ricoquiz.netlify.app |
+| API REST y Socket.IO | Render | https://proyecto-final-servidor-k6wl.onrender.com |
+
+### Por qué Netlify
+
+- Sirve sitios estáticos con **HTTPS** y CDN sin configurar certificados ni buckets.
+- La redirección de la SPA y las cabeceras se declaran en un archivo del repo (`netlify.toml`), versionado junto con el código.
+- Se conecta directo al repo de GitHub (integración de Git): cada push a `main` dispara el build y la publicación, sin tokens ni secretos que guardar en el repo o en GitHub.
+- Da una liga de vista previa (*Deploy Preview*) por cada PR.
+- El plan gratuito alcanza para el proyecto y el cliente ya estaba publicado ahí desde la segunda entrega.
+
+### Cómo está configurado
+
+- **Build de producción, no servidor de desarrollo:** se publica la carpeta `dist/RicoQuizPlusClient/browser` que genera `npm run build` (configuración `production`, que usa `environment.ts`).
+- **Rutas al recargar:** `netlify.toml` tiene la regla `/* → /index.html` con código **200**. Así `/quizzes/mine`, `/quizzes/:id/edit` o `/play/:code` funcionan al recargar o al abrir la liga directa: Netlify entrega `index.html` y el router de Angular resuelve la ruta. Sin la regla, Netlify regresaría 404.
 - **Cabecera COOP:** `netlify.toml` también manda `Cross-Origin-Opener-Policy: same-origin-allow-popups` en todas las rutas, como pide Google para el login con ventana emergente (ver [Problemas conocidos](#problemas-conocidos)).
+- **Build en Netlify:** `netlify.toml` define el comando (`npm run build`), la carpeta que se publica y `NODE_VERSION = 22` (Angular 22 pide Node `^22.22.3 || ^24.15.0`).
+
+### Despliegue automático desde `main`
+
+El sitio está conectado al repo con la **integración de Git de Netlify** (rama de producción: `main`):
+
+1. Cada merge (push) a `main` hace que Netlify clone el repo, corra `npm run build` y publique `dist/RicoQuizPlusClient/browser` en https://ricoquiz.netlify.app.
+2. Cada PR hacia `main` genera además una liga de vista previa (*Deploy Preview*) para revisar el cambio antes de fusionarlo.
+3. Si el build de Netlify falla, el despliegue no se publica y producción se queda con la versión anterior.
+
+### Protección de `main` (despliegue condicionado al CI)
+
+Netlify despliega todo lo que llega a `main`, así que la condición se pone en la entrada a `main`: **nada llega a `main` sin que pase el workflow**. En GitHub hay un **Ruleset** llamado `CI` (*Settings → Rules → Rulesets*), activo sobre la rama por defecto (`main`), con estas reglas:
+
+| Opción | Para qué |
+| --- | --- |
+| *Require a pull request before merging* | No se puede hacer push directo a `main`; todo entra por PR |
+| *Require status checks to pass* → **Lint, build y pruebas** | El PR no se puede fusionar si lint, build o pruebas fallan |
+| *Require branches to be up to date before merging* | El check corre sobre el código que realmente se va a fusionar, no sobre una base vieja |
+| *Restrict deletions* y *Block force pushes* | Nadie puede borrar `main` ni reescribir su historial |
+| *Bypass list* vacía | Las reglas aplican también a los administradores del repo (nosotros) |
+
+Con esto, el único camino a producción es: PR → CI en verde → merge a `main` → despliegue automático de Netlify.
+
+### Configuración por ambiente y secretos
+
+| Archivo | Cuándo se usa | `apiUrl` / `socketUrl` |
+| --- | --- | --- |
+| `src/environments/environment.ts` | `npm run build` (producción, lo que se despliega) | API de Render |
+| `src/environments/environment.development.ts` | `npm start` (`ng serve`) | API de Render (o una API local, cambiando `apiUrl` y `socketUrl`) |
+
+`angular.json` cambia un archivo por otro según la configuración (`fileReplacements`). **Todo lo que está en el cliente es público**, así que en estos archivos solo hay valores públicos: la URL de la API, la del Socket.IO, el namespace y el **client ID** de Google (que es público por diseño). No hay llaves ni secretos en el cliente. Los secretos reales (`JWT_SECRET`, URI de MongoDB, llaves de Gemini, Cloudinary y Brevo) están en las variables de entorno de la API en Render,. El despliegue no necesita tokens: Netlify se conecta al repo con su integración de Git.
+
+### CORS y redirecciones de autenticación
+
+Para que el dominio de producción funcione con la API y con Google se configuró:
+
+| Servicio | Qué se configuró |
+| --- | --- |
+| API en Render | La variable `CORS_ORIGIN` incluye `https://ricoquiz.netlify.app` (además de `http://localhost:4200` para desarrollo). Con eso el navegador acepta las respuestas de la API REST y del Socket.IO desde el dominio de producción |
+| Google Cloud Console (cliente OAuth de Google Identity Services) | `https://ricoquiz.netlify.app` y `http://localhost:4200` en **Orígenes de JavaScript autorizados**. El login usa ventana emergente (`ux_mode: 'popup'`), así que no se necesita URI de redirección |
+| Correo de activación (Brevo, desde la API) | La liga del correo apunta a `/activate/:token` del cliente de producción. Al abrirla directo funciona gracias a la regla de la SPA |
+
+### Verificación en producción
+
+Las e2e de Cypress corren **contra la URL de producción** por defecto (`E2E_BASE_URL=https://ricoquiz.netlify.app` en `cypress.config.ts`) y contra la API real. Las capturas de la corrida (sesión y redirección, CRUD, permisos y archivos) están en el documento del proyecto (`documentación.pdf`).
+
+### Otros ajustes del build
+
 - **Budget de estilos:** en `angular.json` el aviso de `anyComponentStyle` está en 6 kB (el valor por defecto es 4 kB) y el error sigue en 8 kB. Tres componentes (`lobby`, `quiz-form` y `question-editor`) pasan de 4 kB sin comprimir; su CSS va en chunks de carga diferida que solo se descargan en esas rutas, y comprimido la diferencia es de unos cientos de bytes, así que no afecta a la landing ni al detalle del quiz. Con esto el build de producción sale sin advertencias.
 
 ## Flujo de trabajo
