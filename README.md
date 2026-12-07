@@ -546,14 +546,15 @@ El sitio está conectado al repo con la **integración de Git de Netlify** (rama
 
 ### Protección de `main` (despliegue condicionado al CI)
 
-Netlify despliega todo lo que llega a `main`, así que la condición se pone en la entrada a `main`: **nada llega a `main` sin que pase el workflow**. En GitHub (*Settings → Branches*, regla para `main`) se configuró:
+Netlify despliega todo lo que llega a `main`, así que la condición se pone en la entrada a `main`: **nada llega a `main` sin que pase el workflow**. En GitHub hay un **Ruleset** llamado `CI` (*Settings → Rules → Rulesets*), activo sobre la rama por defecto (`main`), con estas reglas:
 
 | Opción | Para qué |
 | --- | --- |
 | *Require a pull request before merging* | No se puede hacer push directo a `main`; todo entra por PR |
 | *Require status checks to pass* → **Lint, build y pruebas** | El PR no se puede fusionar si lint, build o pruebas fallan |
 | *Require branches to be up to date before merging* | El check corre sobre el código que realmente se va a fusionar, no sobre una base vieja |
-| *Do not allow bypassing the above settings* | La regla aplica también a los administradores del repo (nosotros) |
+| *Restrict deletions* y *Block force pushes* | Nadie puede borrar `main` ni reescribir su historial |
+| *Bypass list* vacía | Las reglas aplican también a los administradores del repo (nosotros) |
 
 Con esto, el único camino a producción es: PR → CI en verde → merge a `main` → despliegue automático de Netlify.
 
